@@ -54,6 +54,7 @@ export function readingPlan({mode,stage='start',topics=[],designMode=null}){
 export async function listResources(dir=skillRoot,prefix=''){
   const files=[];
   for(const entry of (await readdir(dir,{withFileTypes:true})).sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0)){
+    if(!prefix && entry.name==='release')continue;
     if(entry.name.startsWith('.')||['node_modules','__pycache__'].includes(entry.name))continue;
     const file=prefix+entry.name;
     if(entry.isDirectory())files.push(...await listResources(join(dir,entry.name),file+'/'));

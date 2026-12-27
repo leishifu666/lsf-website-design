@@ -39,7 +39,7 @@
   "auto_run_lighthouse": false,
   "reduce_animation_for_metrics": false,
   "engineering_checks_affect_design_verdict": false,
-  "authority": "用户2026-10-19更正：只按设计感、美感评审，不按性能评分或为性能减少动画；禁用按钮上浮、hover图标运动；组件必须先查指定书签并取源码",
+  "authority": "用户2026-10-19更正：只按设计感、美感评审，不按性能评分或为性能减少动画；按项目和实测判断交互，不因形式或密度扣分；组件必须先查指定书签并取源码",
   "review_loop": {
     "id": "review-loop-v2",
     "max_reviewer_calls": 2,

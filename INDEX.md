@@ -208,6 +208,7 @@
 | [scripts/tests/design-gate.spec.mjs](scripts/tests/design-gate.spec.mjs) | 修改对应实现后运行的回归测试 |
 | [scripts/tests/fixtures/a-prototype.mjs](scripts/tests/fixtures/a-prototype.mjs) | 修改对应实现后运行的回归测试 |
 | [scripts/tests/fixtures/component-reuse.mjs](scripts/tests/fixtures/component-reuse.mjs) | 修改对应实现后运行的回归测试 |
+| [scripts/tests/fixtures/link-file.mjs](scripts/tests/fixtures/link-file.mjs) | 修改对应实现后运行的回归测试 |
 | [scripts/tests/fixtures/source-survey.mjs](scripts/tests/fixtures/source-survey.mjs) | 修改对应实现后运行的回归测试 |
 | [scripts/tests/original-directions.test.mjs](scripts/tests/original-directions.test.mjs) | 修改对应实现后运行的回归测试 |
 | [scripts/tests/production-snapshot.test.mjs](scripts/tests/production-snapshot.test.mjs) | 修改对应实现后运行的回归测试 |

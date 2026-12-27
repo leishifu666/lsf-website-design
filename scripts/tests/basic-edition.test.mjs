@@ -37,3 +37,17 @@ test('基础版制作及评审入口拒绝已移出的模式，且不写入项�
     await assert.rejects(access(join(temp,'.lsf')));
   }finally{await rm(temp,{recursive:true,force:true});}
 });
+
+test('基础版公开资源排除本地发行目录，交互检查不按位移判定',async()=>{
+  const {listResources}=await import('../lib/resources.mjs');
+  assert(!(await listResources()).some(file=>file.startsWith('release/')));
+  const read=file=>readFile(join(skillRoot,file),'utf8');
+  const defaults=JSON.parse(await read('references/workflow-defaults.json'));
+  assert.deepEqual(defaults.animation.forbidden_effects,[]);
+  for(const file of ['SKILL.md','references/交互动效.md','references/参考网站反推提示词.md',
+    'templates/网站制作提示词.md','templates/评审评分表.md','agents/website-prompt-reverser.toml',
+    'agents/website-prompt-adapter.toml']){
+    assert.doesNotMatch(await read(file),/禁用按钮hover|固定交互禁令|HOVER_VIOLATION|禁用hover规则|上浮及hover带动图标运动禁止/,file);
+  }
+  assert.match(await read('references/参考网站反推提示词.md'),/HOVER_OBSERVATION/);
+});

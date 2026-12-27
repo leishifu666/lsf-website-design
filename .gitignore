@@ -17,3 +17,6 @@ playwright-report/
 test-results/
 .lighthouseci/
 scripts/out/
+
+# Local packaging output never belongs in the public edition
+/release/

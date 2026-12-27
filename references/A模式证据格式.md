@@ -74,7 +74,7 @@ A 的 `source-survey.json` 保留 `version: 1`，新增 `core_motion`。这是�
 | surface | layers、boundary | 数从最外到内容的可见分组面和边界；同时看描边、阴影、底色与伪元素。原站用留白分组就保留留白。控件边线、分隔线和键盘焦点环单独标用途，别误当多余卡框。 |
 | asset | resource、binding、shape、motion | 原侧 resource 记录实际 URL 或资源/代码定位，成品侧填确实运行的站内文件。binding 记状态/枢轴/层级，shape 记轮廓/比例/材质，motion 记输入、进度到行为的对应。静态资产注明静态。 |
 
-每个资产额外写 `strategy`（reuse 原件复用、reskin 在原件上改样式、rebuild 按原结构重建）、`keep`、`change`、`rights`，锁定其保留关系、主题改动与使用依据。每项 `samples` 成品填写 `verdict: "match" | "adapted" | "drift"`。测量差异或授权/中文/无障碍/禁用 hover 适配给出 `reason` 和实际影响。资产两侧的 binding、motion 用相同术语描述可观察的关系，具体实现文件分别列在证据中。若连这些关系也改变，须记 drift；用户明确改变目标时才可用 adapted 并在 user_exception 录入对应要求。自行换整套按钮、配色、凭空加界面边框、把门的转场改成背景装饰环，均不能只凭“主题需要”通过。
+每个资产额外写 `strategy`（reuse 原件复用、reskin 在原件上改样式、rebuild 按原结构重建）、`keep`、`change`、`rights`，锁定其保留关系、主题改动与使用依据。每项 `samples` 成品填写 `verdict: "match" | "adapted" | "drift"`。测量差异或授权/中文/无障碍/用户明确要求的交互适配给出 `reason` 和实际影响。资产两侧的 binding、motion 用相同术语描述可观察的关系，具体实现文件分别列在证据中。若连这些关系也改变，须记 drift；用户明确改变目标时才可用 adapted 并在 user_exception 录入对应要求。自行换整套按钮、配色、凭空加界面边框、把门的转场改成背景装饰环，均不能只凭“主题需要”通过。
 
 ## 样段记录与阶段命令（新 A 制作）
 

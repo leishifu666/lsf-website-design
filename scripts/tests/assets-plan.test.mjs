@@ -1,7 +1,8 @@
 // Synthetic source files and DOM measurements exercise validation only; none are live website evidence.
 import test from 'node:test';
+import {linkFile} from './fixtures/link-file.mjs';
 import assert from 'node:assert/strict';
-import {mkdtemp, mkdir, readFile, rm, symlink, writeFile} from 'node:fs/promises';
+import {mkdtemp, mkdir, readFile, rm, writeFile} from 'node:fs/promises';
 import {dirname, join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {inspectAssetsPlan} from '../lib/assets-plan.mjs';
@@ -313,13 +314,13 @@ test('已有 scout 树与共享样式表的节点格式可直接用于核验', a
 test('路径穿越与指向站外的源码符号链接均不能计数', async t => {
   const f = await fixture(t);
   const row = f.plan.component_reuse.components[0];
-  const outside = join(f.temp, 'outside.js');
+  await mkdir(join(f.temp, 'outside'));
+  const outside = join(f.temp, 'outside', 'source.js');
   await writeFile(outside, components[0][1]);
-  row.source_file = '../outside.js';
+  row.source_file = '../outside/source.js';
   await f.save();
   rejected(await f.check(), /站内|相对路径|超出/);
-  row.source_file = 'ref/components/outside.js';
-  await symlink(outside, join(f.site, row.source_file));
+  row.source_file = await linkFile(f.site, outside, 'ref/components/outside.js');
   await f.save();
   rejected(await f.check(), /符号链接|超出站点/);
 });

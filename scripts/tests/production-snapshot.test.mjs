@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {linkFile} from './fixtures/link-file.mjs';
 import assert from 'node:assert/strict';
 import {mkdtemp, mkdir, rm, symlink, writeFile} from 'node:fs/promises';
 import {dirname, join} from 'node:path';
@@ -145,21 +146,21 @@ test('符号链接出站时本地文件、入口依赖与显式生产根均拒�
   await mkdir(outside);
   await writeFile(join(outside, 'secret.js'), 'export const outside = true;');
   await f.write('index.html', '<script type="module" src="./app.js"></script>');
-  await f.write('app.js', "import './escaped.js';");
-  await symlink(join(outside, 'secret.js'), join(f.site, 'escaped.js'));
-  await assert.rejects(localFile(f.site, 'escaped.js'), /符号链接|超出站点/);
+  const escaped = await linkFile(f.site, join(outside, 'secret.js'), 'escaped.js');
+  await f.write('app.js', `import './${escaped}';`);
+  await assert.rejects(localFile(f.site, escaped), /符号链接|超出站点/);
   await assert.rejects(reachableProductionFiles(f.site, 'index.html'), /符号链接|超出站点/);
-  await symlink(outside, join(f.site, 'src'), 'dir');
+  await symlink(outside, join(f.site, 'src'), process.platform === 'win32' ? 'junction' : 'dir');
   await assert.rejects(productionSnapshot(f.site), /符号链接|超出站点/);
 });
 
 test('站内符号链接解析为同一文件，不重复计入依赖', async t => {
   const f = await fixture(t);
   await f.write('index.html', '<script type="module" src="./app.js"></script>');
-  await f.write('app.js', "import './src/actual.js'; import './alias.js';");
   await f.write('src/actual.js', 'export const shared = true;');
-  await symlink(join(f.site, 'src/actual.js'), join(f.site, 'alias.js'));
-  assert.equal((await localFile(f.site, 'alias.js')).key, 'src/actual.js');
+  const alias = await linkFile(f.site, join(f.site, 'src/actual.js'), 'alias.js');
+  await f.write('app.js', `import './src/actual.js'; import './${alias}';`);
+  assert.equal((await localFile(f.site, alias)).key, 'src/actual.js');
   assert.deepEqual(await reachableProductionFiles(f.site, 'index.html'), new Set(['index.html', 'app.js', 'src/actual.js']));
 });
 

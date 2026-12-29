@@ -55,6 +55,8 @@ test('live discovery, recursive source, explicit interaction, cross-origin CSS a
   const first = await get('topology.json');
   const entry = first.states[0].path;
   const entryDoc = await get(entry+'/discovery.json');
+  for (const selector of ['#open','#sheet'])
+    assert.equal(entryDoc.entries.find(e=>e.selector===selector)?.sectionSelector,'#hero');
   assert(first.entries.some(e=>e.kind==='template' && e.members.length===2));
   assert(first.entries.some(e=>e.kind==='anchor' && e.targetSelector==='#more'));
   assert(first.entries.some(e=>e.kind==='external' && e.url===cdn.url+'/forbidden'));

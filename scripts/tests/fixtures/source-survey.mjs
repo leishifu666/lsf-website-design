@@ -1,5 +1,5 @@
 // Synthetic observations exercise the lifecycle; these files do not claim a real website visit.
-import {mkdir, writeFile} from 'node:fs/promises';
+import {mkdir, writeFile, copyFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {draftSourceSurvey} from '../../lib/source-survey.mjs';
 
@@ -14,11 +14,14 @@ export async function surveyFixture(site, contract) {
   await mkdir(join(site,dir),{recursive:true});
   await write(dir+'/manifest.json',{status:'ok',url});
   await write(dir+'/discovery.json',{url,sourceUrl:url,entries});
-  await write('ref/input-observations.json',{observations:[
-    '冷启动直接显示；滚轮只滚动文档；悬停按钮无样式变化；指针拖动门扇；无可切换面板；片尾链接直接进入目标。'
-  ]});
   await write('ref/scout/topology.json',topology);
   const survey = draftSourceSurvey(topology);
+  const inputs={load:'visit',scroll:'wheel +300',hover:'hover heading',pointer:'move 15 20',
+    component:'inspect controls',navigation:'inspect links'};
+  const observations=survey.sections.flatMap(s=>survey.categories.map(c=>({
+    section:s.id,category:c.id,target:'#'+s.id,input:[inputs[c.id]],before:'idle',after:'idle'
+  })));
+  await write('ref/input-observations.json',{observations});
   for (const row of survey.coverage) Object.assign(row,{disposition:'included',
     section:['intro','home'].includes(row.entries[0]) ? 'intro' : 'credits'});
   Object.assign(survey.sections[0],{spec:'标题悬于门上，双扇向边缘打开',states:['ready','middle','open'],samples:['ink','space','gate']});
@@ -32,12 +35,32 @@ export async function surveyFixture(site, contract) {
   }
   for (const c of survey.categories) Object.assign(c,{status:c.id === 'pointer' ? '已测量' : '已确认无此效果',
     basis:'ref/input-observations.json', observation:c.id === 'pointer' ? '拖动门时两扇移动' : '测试环境已运行此类输入，未发现变化'});
+  for (const id of ['pointer','scroll']) {
+    const c=survey.categories.find(c=>c.id===id);
+    c.scope=['intro'];
+    survey.categories.push({...c,scope:['credits'],status:'已确认无此效果',observation:'片尾只有普通链接，拖动和滚轮不触发额外变化'});
+  }
+  for (const side of ['original','built']) {
+    const dir='ref/animation/'+side;
+    await mkdir(join(site,dir,'frames'),{recursive:true});
+    await write(dir+'/capture.json',{url:side==='original'?url:'http://localhost:3000/',clock:'real',trigger:'drag',viewport:{width:1440,height:900}});
+    const frames=[];
+    for (const [i,state] of ['ready','middle','open'].entries()) {
+      const file='frames/'+i+'.png';
+      frames.push({file,clockMode:'real',frameId:i,estimatedTriggerTimeMs:100*i});
+      await copyFile(join(site,'ref/'+side+'-'+state+'-1440.png'),join(site,dir,file));
+    }
+    await write(dir+'/frame-state.json',{frames});
+    await write('ref/drag-'+side+'.json',{behavior:'drag',side:side==='original'?'reference':'implementation',
+      viewport:[1440,900],input:['down','move','up'],ms:[0,100,200],motion:[0,48,96],capture:dir+'/capture.json'});
+  }
   const record = {id:'drag',section:'intro',category:'pointer',target:'两扇门',trigger:'拖动',precondition:'入口出现',
     mechanism:'dom-transform',
     states:{initial:'闭合',transition:'横移',end:'打开'},timing:{duration:'用户驱动',delay:0,easing:'线性'},
     response:{exit:'松手停住',reverse:'反向合上',repeat:'可重复',responsive:'窄屏触摸'},
     status:'已测量',assertions:[{property:'左扇位移',grade:'measured',
-      source:{file:'ref/prototype-original.json',pointer:'/probes/0/frames/1/value'}}]};
+      source:{file:'ref/prototype-original.json',pointer:'/probes/0/frames/1/value'}},
+      {property:'左扇连续位移',role:'motion',grade:'measured',source:{file:'ref/drag-original.json',pointer:'/motion'}}]};
   survey.behaviors.push(record);
   survey.core_motion = {status:'required',reason:'真实拖动产生连续开门变化，属于此页主场景',basis:'ref/input-observations.json',
     effects:[{id:'gate-motion',behavior:'drag',assets:['gate'],probe:'panel'}]};

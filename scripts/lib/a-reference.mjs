@@ -159,6 +159,7 @@ export async function inspectAReference(site, { reference, stage = 'paired', req
     for (const kind of kinds) if (!sampled.has(kind) && (!['control', 'asset'].includes(kind) || !text(inventory.absent?.[kind]))) problems.push('缺原站 ' + kind + ' 取证');
     if (requireSurvey) {
       const survey = await inspectSourceSurvey({survey:result.survey, inventory, contract, stage, prototype, evidence, requireCore});
+      problems.push(...survey.issues);
       sourceRows.push(survey.source);
       result.surveyGaps = survey.gaps;
       result.earlyBehaviors = survey.earlyBehaviors;

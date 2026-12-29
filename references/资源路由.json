@@ -26,6 +26,7 @@
     "a-research": {
       "purpose": "主参考的状态、素材与机制取证；核心动效按实际渲染采集",
       "files": [
+        "templates/风格参考统一提示词.md",
         "references/原站侦察与回放.md",
         "references/动画取证与逐帧对照.md",
         "references/参考取证与组件规格.md",
@@ -248,6 +249,12 @@
         "templates/design-preview.json",
         "scripts/render-design-preview.py"
       ]
+    },
+    "operations": {
+      "purpose": "正式制作与视觉评审的操作轨迹、异常和恢复",
+      "files": [
+        "references/自动化与门槛.md#实际操作"
+      ]
     }
   },
   "modes": {
@@ -312,7 +319,8 @@
         ],
         "review": [
           "page-copy",
-          "review-runner"
+          "review-runner",
+          "operations"
         ],
         "deliver": [
           "deliver"
@@ -345,7 +353,8 @@
         ],
         "review": [
           "page-copy",
-          "review-runner"
+          "review-runner",
+          "operations"
         ],
         "deliver": [
           "deliver"
@@ -385,7 +394,8 @@
           "review-runner"
         ],
         "review": [
-          "review-methods"
+          "review-methods",
+          "operations"
         ]
       }
     },
@@ -501,12 +511,12 @@
     "references/workflow-defaults.json": "现有文案入口与工作流偏好；按需读取",
     "library/original-directions.json": "C原创构图方法；按行业与真实资源条件筛选",
     "scripts/resource-index.mjs": "从资源路由与真实文件生成总索引、阅读导航和专题兼容索引",
-    "scripts/read-plan.mjs": "只查询模式/阶段读取清单，不执行页面工作",
+    "scripts/read-plan.mjs": "查询模式与阶段的阅读清单，--text 读取对应正文",
     "scripts/draw-original.mjs": "C方向筛选；首批三版或按反馈补充，不覆盖已有输出",
     "scripts/README.md": "脚本命令、依赖和验证范围的详细用法",
     "references/资料索引.md": "保留的原有专题资料、来源与章节指引",
     "templates/风格参考统一提示词.md": "用户确认的A制作提示词；原文复用，三预览逐字相同；含Shopify填写案例",
-    "scripts/animation-tool.mjs": "内置reanimate的跨平台入口：检查、安装局部依赖、采集与比较",
+    "scripts/animation-tool.mjs": "内置 reanimate 的跨平台入口，支持采集、逐帧比较和报告校验",
     "vendor/reanimate/UPSTREAM.md": "固定上游版本、MIT来源与本地兼容补丁",
     "vendor/google-design-md/UPSTREAM.md": "Google DESIGN.md 的来源、版本和更新方法",
     "vendor/google-design-md/upstream/docs/spec.md": "Google DESIGN.md 完整官方规范，模式 J 本地读取",

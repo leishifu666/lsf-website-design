@@ -11,6 +11,33 @@ A 的验收对象是主参考的可辨识特征。先定位原站真正驱动画
 3. 按层找资源。查看 currentSrc、背景和伪元素、叠层、字体、视频、canvas、模型、材质、时间线和绑定。先走“找到原资产 → 看它在场景中的用途 → 决定哪些层可编辑”。可复用的自有/授权资产直接以原件为底改主题；需替换时按原层级、拓扑/枢轴、相机关系、输入映射、材质通道与转场时序作等价实现。留下原始资源 URL / bundle 定位、复用依据、目标文件以及可观察的动作结果。程序化资产可以指向实际使用的生成/渲染源码。
 4. 写入站点目录的 `ref/a-reference.json` 和原站发现清单，按下节登记核心动效与源码选型。令牌沿用 `ref/reference-spec.json`，组件规格沿用既有模板，证据文件引用即可。在已有工作流中执行 `node <技能>/scripts/workflow-check.mjs reference-check --root <原项目> --stage source`。通过后制作样段；失败则保留缺口，继续取证、检索及不依赖缺口的事实整理，不展开依赖该机制的代码、生图或整站文案。重新实测导致已锁内容变化时，核对后加 `--reason <原因>`。
 
+## 行为实测与对照
+
+实站 A 在 `source` 核对原侧，在 `prototype` 核对样段两侧，在 `paired` 核对全部行为。旧台账先保留原件，缺证据就另建采集目录补测，按本页阶段命令更新。只有截图或录屏的分支不套用此节。
+
+1. 对已纳入区块中的控件与弹层，`coverage` 的 `included / template` 项填写所属 `section` 及同一块的 `behavior` ID，关联实际的 `component`、`navigation` 或 `pointer` 行为。相同操作可共用代表，不同机制分别登记。明确排除的内嵌控件用 `out-of-scope`，附 `section`、具体理由及 `exclusion: {"file":"ref/exclusions.json","pointer":"/ids"}`。该文件须含非空 `reason` 和实际排除的发现 ID 数组。不要按控件类型整批排除。查不到父区块时对照 DOM 手工归属。
+2. 六类分别按区块填 `categories[].scope`。只有每个所列区块都有该类行为时才能一并标已测量或已验证。其余区块用独立行写无效果的实际操作或受阻原因。逐个记录观察，不能将未测填为无效果。
+   对“已确认无此效果”，`basis` 引用 JSON，`observations` 数组按类别和区块写入实际观察。示例为 `{"category":"hover","section":"intro","target":"#title","input":["hover title","move 0 0"],"before":"opacity 1","after":"移入、移出均为 1"}`。没有可操作目标时记录查找范围与结果。可将多项实测写入同一份文件。
+3. 沿用 `assertions`。每个必需通道填一条 `grade: "measured"` 的断言，`role` 为下表的通道名，`property` 说明目标与单位，`source` 和 `built` 分别引用两次采集。数量、时长及单次布尔值只作补充。指针按 `/通道名` 定位。两侧沿用相同输入与语义编号，按实际记录填写，不能由验收阶段推定通过。
+
+| 行为 | 必需通道和输入 |
+|---|---|
+| load、核心动效、标记 `animated:true` 的行为 | `motion` 记录实际角度、位移或可比较的进度，至少三个不同数值。分层入场分别测，不能用总时长代替。 |
+| scroll | `scroll` 是真实滚动容器位置，须有正向与反向。滚轮单步可直接跳到目标位置，不插造中间位置。`motion` 仍须有中段实测，覆盖停顿和恢复。触屏、鼠标有差异时分别登记。 |
+| hover、pointer | `feedback` 记录颜色、形变或目标读数，悬停含离开恢复。核心指针跟随用 `motion`。 |
+| navigation | `destination` 记录进入、到达、返回的路由或锚点。另查焦点、刷新和滚动恢复。 |
+| component | 填 `interaction`。标签 `tabs` 用 `selected` 和 `panel`，切换后切回。多项折叠 `accordion` 用 `expanded` 及 `extent`，先开第一项再开第二项，记录每帧展开项编号数组、内容高度和关闭。独立开关 `toggle` 的 `expanded` 同样记录展开项 ID 数组，如 `[[],["menu"],[]]`。原地预览 `preview` 用 `preview` 与 `destination`，打开、换方案、退回列表，路径不变。轮播 `carousel` 用 `motion`。其他一次性操作 `action` 用 `output` 记录业务结果变化。 |
+
+从真实回放帧、DOM 轨迹整理同次运行的一份 JSON，各通道与递增的输入相对时间 `ms` 逐点对应。文本或数值描述状态，主题不同可映射到一致的语义 ID，保留原始记录和映射依据。输入包含实际动作与参数。时差只接受原站重复实测支持的 `timeToleranceMs` 和 `timeBasis`。数值误差按各断言 `tolerance` 和 `note`。以下仅示意格式，不能当作现场结果。
+
+```json
+{"behavior":"choose","side":"reference","viewport":[1440,900],"input":["click tab 2","click tab 1"],"ms":[0,400,900],"selected":[1,2,1],"panel":["a","b","a"]}
+```
+
+例如 `{"property":"可见内容","role":"panel","grade":"measured","source":{"file":"ref/choose-source.json","pointer":"/panel"},"built":{"file":"ref/choose-built.json","pointer":"/panel"}}`，另列 selected。成品 `side` 用 `implementation`。每条输入以回放动作名开头，如 `visit`、`wheel +300` 与 `wheel -300`、`hover cta` 与 `move 0 0`、`down`、`move 120 200`、`up`、`link gallery` 与 `back`。触屏可记 `tap` 或 `swipe`。折叠和预览至少有打开、第二次操作与关闭三步。
+
+核心行为在各自运行 JSON 增加 `capture`，指向实测的 reanimate 真实时钟 `capture.json`，保留同目录 `frame-state.json` 和 `frames/`。滚动采集用 `--trigger scroll`，指针按实际使用 move、drag、click 或 hover。同时按[逐帧对照](动画取证与逐帧对照.md)做细采、复演和目视核查。脚本抽查首中尾及读数，无法自动识别所有未登记动作。
+
 ## 核心动效与源码选型
 
 A 的 `source-survey.json` 保留 `version: 1`，新增 `core_motion`。这是对主参考的判断，不是技术偏好。先看正常渲染的实际操作，再填以下状态：

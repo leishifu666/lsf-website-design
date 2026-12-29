@@ -45,6 +45,7 @@ async function checkTopology(survey, reference, evidence) {
     new URL(topology.sourceUrl).href === expected.href &&
     list(topology.states) && list(topology.entries), '缺同一主参考的真实侦察；运行 start-reference.mjs');
   const discovered = new Map(), visited = new Set(), visibleAnchors = new Set(), visibleSections = new Set();
+  const actualNodes = new Map();
   for (const state of topology.states) {
     const dir = posix.join(posix.dirname(survey.topology), state.path);
     const records = JSON.parse(await evidence(posix.join(dir, 'discovery.json'), true));
@@ -56,6 +57,8 @@ async function checkTopology(survey, reference, evidence) {
     for (const entry of records.entries ?? []) {
       const signature = JSON.stringify([entry.kind,entry.url,entry.sourceUrl]);
       discovered.set(entry.id,signature);
+      if (['section','control','overlay'].includes(entry.kind) && !actualNodes.has(entry.id))
+        actualNodes.set(entry.id,entry);
       if (entry.kind === 'anchor' && entry.targetInView) visibleAnchors.add(entry.url);
       if (entry.kind === 'section' && entry.inViewport) visibleSections.add(entry.id);
       if (entry.kind === 'section' && entry.domId && entry.inViewport) {
@@ -74,7 +77,7 @@ async function checkTopology(survey, reference, evidence) {
   const listed = new Set(topology.entries.map(e => e.id));
   for (const id of discovered.keys()) demand(listed.has(id),
     'topology 遗漏现场记录 ' + id);
-  return {entries,visited,visibleAnchors,visibleSections};
+  return {entries,actualNodes,visited,visibleAnchors,visibleSections};
 }
 
 async function verifyCoverage(survey, {entries,visited,visibleAnchors,visibleSections}, sections, paired, gaps, evidence) {
@@ -169,6 +172,204 @@ function matches(a, b, tolerance) {
 const preview = value => Array.isArray(value) && value.length > 16 ?
   {count:value.length,first:value.slice(0,4),last:value.slice(-4)} : value;
 
+// Check children of retained sections, including controls below the fold. Scout's
+// rendered flag describes sections only. Never infer an action from a label.
+async function auditControls(survey, entries, behaviors, jsonRecord, issues) {
+  const rows = new Map(survey.coverage.flatMap(row => row.entries.map(id => [id,row])));
+  const regions = [...entries.values()].filter(e => e.kind === 'section' && text(e.selector) &&
+    ['included','template'].includes(rows.get(e.id)?.disposition)).sort((a,b) => b.selector.length-a.selector.length);
+  const missing = new Map();
+  for (const e of entries.values()) {
+    if (!['control','overlay'].includes(e.kind)) continue;
+    const row = rows.get(e.id);
+    const parent = regions.find(s => s.sourceUrl === e.sourceUrl &&
+      (e.sectionSelector ? e.sectionSelector===s.selector : e.selector?.startsWith(s.selector+' > ')));
+    const section = parent ? rows.get(parent.id).section : row.section;
+    if (row.disposition === 'blocked') continue;
+    if (row.disposition === 'out-of-scope') {
+      if (!parent) continue;
+      if (row.section === section && text(row.exclusion?.file) && text(row.exclusion.pointer) &&
+          ![survey.topology,'ref/source-survey.json'].includes(row.exclusion.file)) {
+        const record = await jsonRecord(row.exclusion.file,true);
+        const excluded = jsonValue(record,row.exclusion.pointer);
+        if (Array.isArray(excluded) && excluded.includes(e.id) && text(record.reason)) continue;
+      }
+    } else {
+      const b = behaviors.get(row.behavior);
+      if (b && b.section === section && row.section === section && b.status !== '受阻' &&
+          ['component','navigation','pointer'].includes(b.category)) continue;
+    }
+    if (!missing.has(section)) missing.set(section,[]);
+    missing.get(section).push(e.id+' '+String(e.label??'').slice(0,36));
+  }
+  for (const [section,ids] of missing) issues.push(section+' 有 '+ids.length+' 个控件或弹层未关联本区块行为或独立排除依据：'+ids.slice(0,3).join('、'));
+}
+
+// Each role points to measured channels in one time-aligned run, never to
+// labels, counts or final verdicts. The ordinary pair comparison still applies.
+const channels = {
+  load:['motion'], scroll:['scroll','motion'], hover:['feedback'], pointer:['feedback'],
+  navigation:['destination'], tabs:['selected','panel'], accordion:['expanded','extent'],
+  preview:['preview','destination'], carousel:['motion'], toggle:['expanded'], action:['output']
+};
+// Same action names as replay-behavior, with tap/swipe for touch probes.
+function checkActions(kind, input) {
+  const actions = input.map(s=>s.trim().split(/\s+/)[0]);
+  const has = (...choices)=>actions.some(a=>choices.includes(a));
+  const switches = actions.filter(a=>['click','tap','key','hover','swipe','link','back','move'].includes(a)).length;
+  switch (kind) {
+    case 'load': return has('visit','direct','reload','load');
+    case 'scroll': return actions.filter(a=>['wheel','scroll','swipe','key','drag'].includes(a)).length>=2;
+    case 'hover': return actions.some((a,i)=>['hover','move'].includes(a) && actions.slice(i+1).some(v=>['leave','move'].includes(v)));
+    case 'pointer': return has('move','drag','down','tap','swipe','touch');
+    case 'navigation': return has('link','direct','click','tap','key','forward') && actions.slice(1).some(a=>['back','link','click','tap','key','direct'].includes(a));
+    case 'tabs': case 'toggle': return switches>=2;
+    case 'preview': case 'accordion': return switches>=3;
+    case 'carousel': return has('wait','load','visit','scroll','wheel','drag','swipe','click','tap','key');
+    case 'action': return has('click','tap','key','down','drag','input','change','submit','select');
+  }
+}
+async function checkCapture(run, src, reference, jsonRecord, evidence, kind) {
+  const dir = posix.dirname(run.capture);
+  const capture = await jsonRecord(run.capture,src);
+  const {frames} = await jsonRecord(posix.join(dir,'frame-state.json'),src);
+  if (capture.clock!=='real' || !text(capture.url) || !text(capture.trigger) ||
+      (kind==='scroll' && capture.trigger!=='scroll') ||
+      (kind==='pointer' && !['move','drag','click','hover'].includes(capture.trigger)) ||
+      (src && new URL(capture.url).origin!==new URL(reference).origin) ||
+      !isDeepStrictEqual([capture.viewport?.width,capture.viewport?.height],run.viewport) ||
+      !Array.isArray(frames) || frames.length<3) return false;
+  const samples = [frames[0],frames[Math.floor(frames.length/2)],frames.at(-1)];
+  if (frames.some((f,i)=>f?.clockMode!=='real' || f.frameId!==i || !Number.isFinite(f.estimatedTriggerTimeMs) ||
+        (i>0 && f.estimatedTriggerTimeMs<=frames[i-1].estimatedTriggerTimeMs) || !/^frames\/\d+\.png$/.test(f.file)) ||
+      new Set(samples.map(f=>f.file)).size!==3) return false;
+  // The source lock includes evidence in read order. Do not race these reads.
+  const images = [];
+  for (const f of samples) images.push(await evidence(posix.join(dir,f.file),src));
+  return images.every(data=>data.subarray(0,8).toString('hex')==='89504e470d0a1a0a') &&
+    images.some(data=>!data.equals(images[0]));
+}
+
+// Source and product measurements share the same channel semantics. Only A
+// requires matching two independent runs and original capture artifacts.
+function checkSeries(kind,series,side,fail) {
+  for (const [role,v] of Object.entries(series)) {
+    const distinct=new Set(v.map(x=>JSON.stringify(x))).size;
+    const sameEnds=isDeepStrictEqual(v[0],v.at(-1));
+    if (['motion','scroll','extent'].includes(role)) {
+      // A single browser wheel step can jump 0 → 300 → 0. The rendered
+      // response still needs a real intermediate value in the motion channel.
+      if (!v.every(Number.isFinite) || distinct<(role==='motion'?3:2)) fail(side+' '+role+' 缺实际起点、中间变化或终点读数');
+      if (role==='scroll' && (!v.some((x,i)=>i && x<v[i-1]) || !v.some((x,i)=>i && x>v[i-1]))) fail(side+' 滚动缺反向输入');
+    } else if (role==='destination' && kind==='preview') {
+      if (!v.every(text) || distinct!==1) fail(side+' 原地预览改变了页面位置');
+    } else {
+      const scalar=x=>text(x)||Number.isFinite(x);
+      const valid=role==='expanded' ? v.every(x=>Array.isArray(x)&&x.every(scalar)) :
+        role==='destination' ? v.every(text) : v.every(scalar);
+      if (!valid || distinct<(role==='preview'?3:2) ||
+          (!['load','action','pointer','carousel'].includes(kind) && !sameEnds)) fail(side+' '+role+' 未证明状态变化、切回或恢复');
+    }
+  }
+  if (kind==='tabs' && series.panel && series.selected &&
+      !series.selected.some((x,i)=>x!==series.selected[0] && series.panel[i]!==series.panel[0])) fail(side+' 选中项与内容没有联动');
+  if (kind==='accordion' && series.expanded && new Set(series.expanded.flat()).size<2)
+    fail(side+' 须依次打开两项，记录共存或互斥及关闭过程。单个开关用 toggle');
+}
+
+function validSchedule({ms,viewport,input}) {
+  return list(ms) && ms.length>=2 && ms.every((t,i)=>Number.isFinite(t) && (!i || t>ms[i-1])) &&
+    list(input) && input.every(text) && Array.isArray(viewport) && viewport.length===2 &&
+    viewport.every(v=>Number.isInteger(v)&&v>0);
+}
+
+export function checkProductTrace(operation,run,{reviewOnly=false}={}) {
+  const {id,kind,target}=operation;
+  const issues=[],fail=note=>issues.push(id+'：'+note);
+  if (!text(id)||!text(target)||!text(operation.section)||(!Object.hasOwn(channels,kind)&&kind!=='static'))
+    return ['操作清单缺 id、section、target 或受支持的 kind'];
+  if (!run || run.behavior!==id || run.target!==target || run.side!=='implementation' || !validSchedule(run))
+    return [id+' 缺同一对象的成品实测、视口、输入或递增采样时间'];
+  if (kind==='static') {
+    if (!text(operation.reason)||!run.input.some(a=>/^(wheel|scroll|move|key|swipe|hover)\b/.test(a)) ||
+        !Array.isArray(run.feedback)||run.feedback.length!==run.ms.length||!run.feedback.every(text)||
+        new Set(run.feedback).size!==1) fail('静态页面须有静止原因、实际输入与保持不变的连续读数');
+    return issues;
+  }
+  if (!checkActions(kind,run.input)) fail('缺实际触发与恢复步骤 '+kind);
+  // A reviewer can document a reproducible broken interaction. Never treat
+  // that as a successful implementation or ask them to invent a state change.
+  if (reviewOnly && run.defect) {
+    if (!text(run.defect.expected)||!text(run.defect.actual)||run.defect.expected===run.defect.actual||
+        !Array.isArray(run.observed)||run.observed.length!==run.ms.length||!run.observed.every(text))
+      fail('故障复现须写预期、实际差异和按时序观察到的状态');
+    return issues;
+  }
+  if (run.defect) fail('制作交付前须修复并复测已知问题');
+  const required=new Set(channels[kind]);
+  if (operation.animated===true) required.add('motion');
+  const series={};
+  for(const role of required) {
+    if (!Array.isArray(run[role])||run[role].length!==run.ms.length) fail('缺逐点对应 ms 的 '+role+' 读数');
+    else series[role]=run[role];
+  }
+  checkSeries(kind,series,'成品',fail);
+  return issues;
+}
+
+async function auditRun(b, roles, compare, core, reference, jsonRecord, evidence, issues) {
+  const kind = b.category === 'component' ? b.interaction : b.category;
+  const label = b.section+'/'+b.id;
+  const fail = note => issues.push(label+'：'+note);
+  if (!Object.hasOwn(channels,kind) || (b.category==='component' && behaviorCategories.includes(kind))) {
+    fail('组件缺 interaction 和实测过程。tabs 须切换内容并切回，accordion 须核对连续开合，数量或布尔值无效');
+    return;
+  }
+  const required = new Set(core && kind==='pointer' ? ['motion'] : channels[kind]);
+  if (core || b.animated === true) required.add('motion');
+  const absent = [...required].filter(role => !roles.get(role)?.some(r=>r.grade==='measured'));
+  if (absent.length) {
+    fail('缺同输入实测序列 '+absent.join('、')+'，不能只比时长、数量或布尔值'+(core?'。核心动效须附真实时钟连续采集':''));
+    return;
+  }
+  let original;
+  for (const side of compare ? ['reference','implementation'] : ['reference']) {
+    const src = side==='reference', refs = new Map();
+    for (const role of required) {
+      const row = roles.get(role).find(r=>r.grade==='measured');
+      refs.set(role,src ? row.ref : row.built);
+    }
+    const file = refs.values().next().value.file;
+    const run = await jsonRecord(file,src);
+    const {ms,viewport,input} = run;
+    if (run.side!==side || run.behavior!==b.id || !validSchedule(run)) {
+      fail(side+' 缺本行为的侧别、视口、输入步骤或递增的毫秒采样时间'); continue;
+    }
+    if (!checkActions(kind,input)) fail(side+' 输入缺 '+kind+' 的实际操作步骤，按回放动作名记录触发与恢复');
+    if (src) original=run;
+    else if (original && (!isDeepStrictEqual(input,original.input) || !isDeepStrictEqual(viewport,original.viewport) ||
+      !matches(original.ms,ms,original.timeToleranceMs??0))) fail('两侧视口、操作步骤或输入相对时间不一致');
+    if (src && run.timeToleranceMs!=null && !(Number.isFinite(run.timeToleranceMs) && run.timeToleranceMs>=0 &&
+        run.timeToleranceMs < ms.at(-1)-ms[0] && text(run.timeBasis))) fail('采样时间容差缺少重复实测依据或超出行程');
+    if (core) {
+      if (!text(run.capture) || posix.basename(run.capture)!=='capture.json' ||
+          (!src && posix.normalize(run.capture)===posix.normalize(original?.capture??'')) ||
+          !await checkCapture(run,src,reference,jsonRecord,evidence,kind)) {
+        fail(side+' 核心动效缺独立的真实时钟原始采集文件');
+      }
+    }
+    const series={};
+    for (const [role,ref] of refs) {
+      const v=run[role];
+      if (ref.file!==file || ref.pointer!=='/'+role || !Array.isArray(v) || v.length!==ms.length) {
+        fail(side+' '+role+' 须指向同次运行独立的 /'+role+' 序列，并逐项对应 ms');continue;
+      }
+      series[role]=v;
+    }
+    checkSeries(kind,series,side,fail);
+  }
+}
+
 async function compareAssertions(behavior, compare, evidence, jsonRecord, reserved, outputs, requireCore = false) {
   demand(list(behavior.assertions), behavior.id + ' 缺可追溯的行为断言');
   const roles = new Map();
@@ -250,6 +451,7 @@ async function compareAssertions(behavior, compare, evidence, jsonRecord, reserv
       demand(layers[1].every(r => !keys.has(key(r))), behavior.id + ' 两幕引用了同一图层读数');
     }
   }
+  return roles;
 }
 const numeric = v => Array.isArray(v) ? list(v) && v.every(numeric) :
   Number.isFinite(v) || (text(v) && Number.isFinite(Number(v)));
@@ -300,7 +502,7 @@ async function checkCoreMotion(survey, inventory, contract, prototype, behaviors
 
 export async function inspectSourceSurvey({ survey, inventory, contract, stage, prototype, evidence, requireCore = false }) {
   demand(survey.version === 1 && text(survey.topology), 'source-survey 版本或 topology 缺失');
-  const paired = stage === 'paired', gaps = [], outputs = [], layouts = [];
+  const paired = stage === 'paired', gaps = [], outputs = [], layouts = [], issues = [];
   // Many assertions point into the same pair of large replay files.
   const recent = new Map();
   async function jsonRecord(file, original) {
@@ -322,6 +524,7 @@ export async function inspectSourceSurvey({ survey, inventory, contract, stage, 
   const audited = new Map(), measured = new Set();
   const reserved = new Set(['ref/source-survey.json','ref/a-reference.json',contract.inventory,survey.topology]);
   const coreBehaviors = requireCore ? await checkCoreMotion(survey,inventory,contract,prototype,behaviors,sections,evidence,reserved) : new Set();
+  if (requireCore) await auditControls(survey,entries.actualNodes,behaviors,jsonRecord,issues);
   for (const c of survey.categories ?? []) {
     demand(behaviorCategories.includes(c.id) && text(c.observation) && text(c.basis), c.id + ' 缺六类审计的范围、观察或依据');
     demand(!reserved.has(c.basis), c.id + ' 请引用现场输入证据，清单不能自证');
@@ -340,10 +543,21 @@ export async function inspectSourceSurvey({ survey, inventory, contract, stage, 
     const related = [...behaviors.values()].filter(b => b.category === c.id && scope.includes(b.section));
     if (observed.includes(c.status)) {
       demand(related.length, c.id + ' 已测量却没有行为 ID');
+      if (requireCore) {
+        const missing = scope.filter(s=>!related.some(b=>b.section===s && observed.includes(b.status)));
+        if (missing.length) issues.push(c.id+' 范围覆盖过大，以下区块没有对应行为：'+missing.join('、')+'。缩小 scope 并分别记录无效果或受阻依据');
+      }
       if (paired) demand(c.status === '已验证', c.id + ' 尚未标为已验证');
       related.forEach(b => measured.add(b.id));
     } else if (c.status === '已确认无此效果') {
       demand(!related.length, c.id + ' 声称没有已登记行为');
+      if (requireCore) {
+        const record=/\.json$/i.test(c.basis) ? await jsonRecord(c.basis,true) : null;
+        const tests=Array.isArray(record?.observations) ? record.observations : [];
+        const missing=scope.filter(section=>!tests.some(o=>o?.category===c.id && o.section===section &&
+          text(o.target) && list(o.input) && o.input.every(text) && text(o.before) && text(o.after)));
+        if (missing.length) issues.push(c.id+' 无效果缺分区输入和前后观察：'+missing.join('、')+'。按证据格式补 observations');
+      }
     } else {
       gaps.push(c.id + '：' + c.observation);
       if (paired) demand(false, c.id + ' 仍受阻');
@@ -386,7 +600,8 @@ export async function inspectSourceSurvey({ survey, inventory, contract, stage, 
     if (early) earlyBehaviors.push(b.id);
     const focus = stage === 'prototype' && early;
     if (paired || focus) demand(b.status === '已验证' && resolved(b.built) && fields(b.built,['difference','action']), b.id + ' 须完成双边验证并记录差异处理');
-    await compareAssertions(b, paired || focus, evidence,jsonRecord,reserved,outputs,coreBehaviors.has(b.id));
+    const roles = await compareAssertions(b, paired || focus, evidence,jsonRecord,reserved,outputs,coreBehaviors.has(b.id));
+    if (requireCore) await auditRun(b,roles,paired || focus,coreBehaviors.has(b.id),contract.source,jsonRecord,evidence,issues);
   }
   for (const probe of prototype?.original.probes ?? []) {
     if (probe.mapping === 'static') continue;
@@ -403,5 +618,5 @@ export async function inspectSourceSurvey({ survey, inventory, contract, stage, 
     behaviors:survey.behaviors.map(({built, assertions, ...b}) => ({...b,status:sourceStatus(b.status),
       assertions:assertions?.map(({built,...a}) => a)}))
   };
-  return {source,gaps,earlyBehaviors,outputs,layouts};
+  return {source,gaps,earlyBehaviors,outputs,layouts,issues};
 }

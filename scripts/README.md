@@ -12,11 +12,18 @@ node animation-tool.mjs setup
 node animation-tool.mjs capture --help
 node animation-tool.mjs gl --help
 node animation-tool.mjs compare --help
+node animation-tool.mjs verify <对照目录>/report.json
 ```
 
 此入口运行 `vendor/reanimate/scripts/` 的实际源码，不只是生成采集建议。支持 capture、frames、gl、compare、easing、sheet；Windows 不依赖 bash。显式 setup 准备局部依赖；已有浏览器优先，额外下载以 doctor/帮助为准。来源版本及兼容补丁在 vendor 内记录，第三方素材不随技能分发。
 
 实际命令、GPU/JS/资产保存、真实与虚拟时钟、滚动坐标、比较口径见[动画取证与逐帧对照](../references/动画取证与逐帧对照.md)。I 从[独立模式](../references/复刻动画.md)开始；A 仍沿用原站侦察和 source/prototype/paired，核心动画补此证据。不要把像素比较退出码 0 当成复刻验收通过。
+
+### V39 交互与动画复查
+
+- A 在研究阶段读取[统一制作提示词](../templates/风格参考统一提示词.md)和[行为实测与对照](../references/A模式证据格式.md#行为实测与对照)。旧记录保留，按区块补齐控件、弹层、输入与中间状态，再按顺序重跑对应阶段。
+- B、C 的正式制作与 G 的正式视觉评审按[实际操作](../references/自动化与门槛.md#实际操作)在 `motion-evidence.json` 填 `operations`。运行 `evidence-hash` 取得当前构建摘要，实测后将同一摘要写入轨迹文件和清单，再运行 `prepare-review`。纯文案审核与静态方案比较不要求这些轨迹。
+- I 对同内容、同条件的采集执行 `compare` 后，运行 `verify` 检查运动、像素与时序。没有运动或采集条件不同的报告不能作为通过依据。内容替换时按实际图层和状态核对。
 
 ### v36 原站、样段与源码复用
 
@@ -176,6 +183,7 @@ node check-samples.mjs ../dist
 命令路径以本scripts目录为基准。查询与索引命令不调用浏览器、生图或外部模型。
 
 ```bash
+node read-plan.mjs --mode A --stage research --text     # 读取统一提示词和取证正文
 node read-plan.mjs --mode A --stage preview             # 仅列当前阶段需要的文件
 node read-plan.mjs --mode G --stage review --design-mode A # 按参考模式列实际评审材料
 node read-plan.mjs --mode C --stage build --topic scroll  # 需要时补一个专题
@@ -187,7 +195,7 @@ node --test tests/resources.test.mjs tests/original-directions.test.mjs tests/re
 
 维护源是`references/资源路由.json`与`references/topics/`中的专题文件，生成的INDEX、模式阅读导航和三个旧文件索引不手改；旧章节锚点继续可用。正文迁移不把技巧变成额外门禁，历史案例与工程建议仍不覆盖当前用户偏好。
 
-`workflow-check.mjs begin --design-mode A|B|C|E`记录制作模式，`prepare-review --design-mode ...`可显式指定旧项目口径；它与`--mode full|verify|comparison`是两个不同参数。缺制作模式时按目标卡核对，不默认为C。审查包保留完整项目规则正文，只减少不适用的技能材料，不改变评分或两次调用预算。
+`workflow-check.mjs begin --design-mode A|B|C`记录制作模式，`prepare-review --design-mode ...`可显式指定旧项目口径；它与`--mode full|verify|comparison`是两个不同参数。缺制作模式时按目标卡核对，不默认为C。审查包保留完整项目规则正文，只减少不适用的技能材料，不改变评分或两次调用预算。
 
 A 默认直接做一段并延续为整站，明确比较时才做三个预览；C 原创探索首批做三个高质量关键片段；具体分工和确认见`references/三方向预览与确认.md`。C的输入可用`exclude_methods`排除已否定方法、`allow_methods`限定适用池、`count: 1..3`按反馈补方案；首批默认3，后续输出必须是新文件。16项方法与28个产品线索不代表已经完成预览或实际站点研究。
 

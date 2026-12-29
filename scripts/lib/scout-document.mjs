@@ -78,14 +78,19 @@ export function discoverDocument() {
     const title = label(el.querySelector('h1,h2,h3,[role=heading]')) || el.getAttribute('aria-label') || el.id || el.localName;
     add('section', el, title, sourceUrl, { domId:el.id || null, ...geometry(el), top: Math.round(el.getBoundingClientRect().top + scrollY), shape: el.localName + ' > ' + [...el.children].slice(0, 10).map(c=>c.localName).join(' + ') });
   }
+  // A unique id shortens the selector to #id, losing all ancestor information.
+  function sectionOf(el) {
+    for (let node=el; node; node=node.parentElement) if (sections.has(node)) return path(node);
+    return null;
+  }
   const candidates = 'button,summary,select,input:not([type=hidden]),textarea,[role=button],[role=tab],[role=switch],[role=combobox],[aria-expanded],[aria-haspopup],[aria-controls]';
   for (const el of document.querySelectorAll(candidates)) {
     add('control', el, label(el) || el.getAttribute('placeholder') || el.name || el.localName, sourceUrl, {
-      role: el.getAttribute('role') || el.localName, controls: el.getAttribute('aria-controls'), expanded: el.getAttribute('aria-expanded')
+      sectionSelector:sectionOf(el), role: el.getAttribute('role') || el.localName, controls: el.getAttribute('aria-controls'), expanded: el.getAttribute('aria-expanded')
     });
   }
   for (const el of document.querySelectorAll('dialog,[role=dialog],[role=alertdialog],[role=menu],[aria-modal=true],[popover]')) {
-    add('overlay', el, el.getAttribute('aria-label') || el.id || el.localName, sourceUrl, { rendered: !!el.getClientRects().length });
+    add('overlay', el, el.getAttribute('aria-label') || el.id || el.localName, sourceUrl, { sectionSelector:sectionOf(el), rendered: !!el.getClientRects().length });
   }
   return {
     url:location.href, title:document.title, sourceUrl, viewport:{width:innerWidth,height:innerHeight},

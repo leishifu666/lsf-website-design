@@ -25,7 +25,7 @@ for(const hub of resourceMap.hubs){
 
 const navigation='references/模式阅读导航.md';
 const nav=['# 模式与阶段阅读导航',marker,'只读取当前阶段这一行。`start`用于确定边界；走到下一阶段再补读，不把表中所有资料当成开工条件。用户只要分析、局部修改或技能更新时，按范围停止。',
-  '可查询：`node <技能>/scripts/read-plan.mjs --mode A --stage preview`；需要时加 `--topic motion`。命令只列文件，不运行建站、浏览器、生图或评审。'];
+  '可查询：`node <技能>/scripts/read-plan.mjs --mode A --stage preview`；需要时加 `--topic motion`。默认列出文件，`--text` 读取本阶段正文。查询不会启动建站、浏览器、生图或评审。'];
 for(const [mode,route] of Object.entries(resourceMap.modes)){
   nav.push(`## 模式${mode} ${route.title}`,route.scope,'| 当前阶段 | 按需读取 |\n|---|---|');
   for(const stage of Object.keys(route.stages)){

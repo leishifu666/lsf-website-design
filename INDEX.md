@@ -64,7 +64,7 @@
 | [references/独立评审入口.md](references/独立评审入口.md) | 独立视觉评审的派发、证据、来源和预算 |
 | [references/组件书签与源码复用.md](references/组件书签与源码复用.md) | A开工的核心动效判断、源码选型、统一提示词与制作分流；正式实现的素材、技术与源码要求；组件来源、源码与许可证；按所选网站查询数据 |
 | [references/组件网站源码核查.md](references/组件网站源码核查.md) | 组件网站与源码核查（2026-10-19） |
-| [references/自动化与门槛.md](references/自动化与门槛.md) | 最终核验、脚本边界与如实交付 |
+| [references/自动化与门槛.md](references/自动化与门槛.md) | 最终核验、脚本边界与如实交付；正式制作与视觉评审的操作轨迹、异常和恢复 |
 | [references/获奖级品质标准.md](references/获奖级品质标准.md) | 获奖级品质标准（Awwwards / Webby / FWA） |
 | [references/视觉评审浏览器取证.md](references/视觉评审浏览器取证.md) | 独立视觉评审的派发、证据、来源和预算 |
 | [references/设计原则库.md](references/设计原则库.md) | 设计原则库 |
@@ -142,7 +142,7 @@
 | 文件 | 用途或阅读时机 |
 |---|---|
 | [scripts/README.md](scripts/README.md) | 脚本命令、依赖和验证范围的详细用法 |
-| [scripts/animation-tool.mjs](scripts/animation-tool.mjs) | 内置reanimate的跨平台入口：检查、安装局部依赖、采集与比较 |
+| [scripts/animation-tool.mjs](scripts/animation-tool.mjs) | 内置 reanimate 的跨平台入口，支持采集、逐帧比较和报告校验 |
 | [scripts/audit-a11y.mjs](scripts/audit-a11y.mjs) | 对应功能的配置或实现；见脚本说明 |
 | [scripts/capture.mjs](scripts/capture.mjs) | 对应功能的配置或实现；见脚本说明 |
 | [scripts/check-alignment.mjs](scripts/check-alignment.mjs) | 对应功能的配置或实现；见脚本说明 |
@@ -188,7 +188,7 @@
 | [scripts/package.json](scripts/package.json) | 对应功能的配置或实现；见脚本说明 |
 | [scripts/playwright.config.mjs](scripts/playwright.config.mjs) | 对应功能的配置或实现；见脚本说明 |
 | [scripts/process-image.mjs](scripts/process-image.mjs) | 对应功能的配置或实现；见脚本说明 |
-| [scripts/read-plan.mjs](scripts/read-plan.mjs) | 只查询模式/阶段读取清单，不执行页面工作 |
+| [scripts/read-plan.mjs](scripts/read-plan.mjs) | 查询模式与阶段的阅读清单，--text 读取对应正文 |
 | [scripts/render-design-preview.py](scripts/render-design-preview.py) | J 模式的项目化 HTML 参考样板与已有预览生成工具 |
 | [scripts/replay-behavior.mjs](scripts/replay-behavior.mjs) | 对应功能的配置或实现；见脚本说明 |
 | [scripts/resource-index.mjs](scripts/resource-index.mjs) | 从资源路由与真实文件生成总索引、阅读导航和专题兼容索引 |

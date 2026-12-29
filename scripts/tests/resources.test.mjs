@@ -26,6 +26,25 @@ test('每个模式与阶段的实际读取清单都可打开；只评审/提示�
   assert.throws(()=>readingPlan({mode:'A',topics:['made-up']}),/未知专题/);
 });
 
+test('阶段正文包含实测方法，保留精修规则和文案评审的独立范围',async()=>{
+  const cli=(...args)=>spawnSync(process.execPath,[join(skillRoot,'scripts/read-plan.mjs'),...args],{encoding:'utf8',windowsHide:true});
+  const args=['--mode','A','--stage','research'];
+  const list=cli(...args),body=cli(...args,'--text');
+  assert.equal(list.status,0,list.stderr);
+  assert.equal(body.status,0,body.stderr);
+  const template='templates/风格参考统一提示词.md';
+  assert(JSON.parse(list.stdout).resources.includes(template));
+  assert(body.stdout.includes((await readResource(template)).text.trim()));
+  assert.match(body.stdout,/## 行为实测与对照/);
+  for(const mode of 'BCG')assert(readingPlan({mode,stage:'review'}).resources.includes('references/自动化与门槛.md#实际操作'));
+  const visual=cli('--mode','G','--stage','review','--text');
+  assert.equal(visual.status,0,visual.stderr);
+  assert.match(visual.stdout,/## UI 视觉精修/);
+  assert.match(visual.stdout,/15\. \*\*圆角规格/);
+  assert.doesNotMatch(visual.stdout,/## 首次安装与资料查找/);
+  assert(!readingPlan({mode:'H',stage:'review'}).resources.some(p=>p.includes('自动化与门槛')));
+});
+
 test('实际生成 A/I/J 入口保留整站、局部动画与设计文档各自的范围',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'lsf-mode-entry-'));
   t.after(()=>rm(dir,{recursive:true,force:true}));
@@ -36,6 +55,8 @@ test('实际生成 A/I/J 入口保留整站、局部动画与设计文档各自�
     const entry=catalog.find(e=>e.mode===mode);
     const content=await readFile(join(dir,entry.name,'SKILL.md'),'utf8');
     if(mode==='A') {
+      assert.match(content,/--stage research --text/);
+      assert.match(content,/行为实测与对照/);
       assert.match(content,/core_motion/); assert.match(content,/source 通过后.*prototype 通过后/);
       assert.match(content,/静态参考可据实 none/); assert.match(content,/每页至少五个/);
     } else if (mode==='I') {

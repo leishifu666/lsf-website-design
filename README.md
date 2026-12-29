@@ -4,13 +4,15 @@
 
 # LSF-网站设计 · 基础版
 
-![Version 38](https://img.shields.io/badge/version-38-1d4f3d)
+![Version 39](https://img.shields.io/badge/version-39-1d4f3d)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![作品画廊](https://img.shields.io/badge/作品画廊-lsfweb.pantoria.cn-111111)](https://lsfweb.pantoria.cn)
 
 给 AI 编程助手的开源网页设计技能。基础版有 [9 种模式](#模式与能力)，可以按参考做网站、从主题出发做原创方案，也能单独拆解一段动画、提取设计规范或检查现有页面。
 
-**V38 更新**　风格参考按原站的实际表现保留交互。例如主按钮的箭头可以移动，普通链接可以保持静止。同一页可以有多段滚动叙事和丰富的悬停反馈。评审时检查用户能否看清、点中、退出，避免为了去 AI 味误删网站特色。
+**V39 更新**　恢复逐区块的交互检查和 15 项界面精修规则。按参考做站时，先在原站操作，再用同样的步骤检查样段和成品。例如，切换标签要确认内容随之变化，切回后还要检查原来的内容是否恢复。复刻动画时可以逐帧核对画面和时序。
+
+已有项目升级时请保留原记录。新一轮正式验收按[参考站行为对照](references/A模式证据格式.md#行为实测与对照)或[成品操作记录](references/自动化与门槛.md#实际操作)补测当前版本。
 
 **付费 Pro 版**：[获取 Pro](https://skillpay.alipay.com/public/lsf)，前往查看与购买。
 
@@ -163,10 +165,11 @@ AI 助手按 [SKILL.md](SKILL.md) 中的规则判断任务。普通建站默认�
 
 ## 按需读取与维护
 
-从[模式与阶段导航](references/模式阅读导航.md)查找当前任务所需资料，或通过[总索引](INDEX.md)检索全部文档。查询 A 模式预览阶段需读取的资料：
+从[模式与阶段导航](references/模式阅读导航.md)查找当前任务所需资料，或通过[总索引](INDEX.md)检索全部文档。下面两条命令分别列出 A 模式预览阶段的资料，或直接显示研究阶段的完整正文。
 
 ```bash
 node scripts/read-plan.mjs --mode A --stage preview
+node scripts/read-plan.mjs --mode A --stage research --text
 ```
 
 维护 `references/资源路由.json` 或专题源文件后，更新并校验资源索引：

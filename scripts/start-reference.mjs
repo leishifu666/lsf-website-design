@@ -70,6 +70,6 @@ async function runResearch([address, ...args]) {
     entries_pending:survey.coverage.filter(row=>row.disposition==='pending').reduce((sum,row)=>sum+row.entries.length,0),
     categories_unchecked:survey.categories.filter(row=>row.status==='未检查').map(row=>row.id),
     new_entries_to_classify:newIds, core_motion:survey.core_motion?.status ?? 'unknown',
-    next:'检查可达页面和区块，逐类回放六类输入，明确 core_motion。核心动效按 references/动画取证与逐帧对照.md 采集真实资源和输出；Canvas/WebGL 动态场景加 --gl --assets，静态内容不强制 GPU。未知或受阻不能默认跳过。source 通过才做样段，prototype 通过才展开整站；两者失败时保留材料并补证，不依靠视觉评分覆盖。旧版本按提示从 source --upgrade 迁移。'},null,2));
+    next:'必读统一提示词全文，运行 scripts/read-plan.mjs --mode A --stage research --text。检查可达页面和区块，逐类回放六类输入，关联控件和弹层，按 A模式证据格式的行为实测与对照记录轨迹，明确 core_motion。核心动效按 references/动画取证与逐帧对照.md 用 reanimate 采集连续帧与真实时钟记录，Canvas/WebGL 动态场景加 --gl --assets，静态内容不强制 GPU。未知或受阻不能默认跳过。source 通过才做样段，prototype 通过才展开整站。失败保留材料并补证，旧版本按提示从 source --upgrade 迁移。'},null,2));
 }
 runResearch(process.argv.slice(2)).catch(error => { console.error(error.message); process.exitCode=1; });

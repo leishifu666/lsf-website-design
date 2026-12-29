@@ -6,7 +6,7 @@ import {join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
-import {makeReviewPlan,prepareReview,finishReview,ledger,budgetFor,inspectReview,readJson,buildSnapshot,within} from '../lib/review-workflow.mjs';
+import {makeReviewPlan,prepareReview,finishReview,ledger,budgetFor,inspectReview,readJson,buildSnapshot,within,captureEvidence,evidenceProblems} from '../lib/review-workflow.mjs';
 import {reviewPolicy,validateDesignReview,stopReviewHook} from '../review-policy.mjs';
 import {inspectWorkflow} from '../workflow-check.mjs';
 import {inspectAReference} from '../lib/a-reference.mjs';
@@ -32,10 +32,38 @@ async function evidence(root,n){
  for(const width of [375,768,1440])await writeFile(join(dir,'shots',width+'.png'),Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a1uoAAAAASUVORK5CYII=','base64'));
  await writeFile(join(dir,'changes.md'),'仅为测试用合成记录');
  await json(join(dir,'checks.json'),{fixture:true});
- await json(join(dir,'motion-evidence.json'),{build_files:['src'],build_hash:(await buildSnapshot(root,['src'])).hash,moments:[{moment:'合成观察记录',source:'live_observation',files:[],observer:'fixture-only',observed_at:'2026-10-31T00:00:00Z',observation:'合成输入，不冒充实际播放',verifies:['动效表现','禁用效果']}]});
+ const build_hash=(await buildSnapshot(root,['src'])).hash;
+ const operations=[{id:'open',section:'demo',kind:'tabs',target:'#demo',moment:0,trace:round+'/open.json'}];
+ await json(join(dir,'open.json'),{build_hash,behavior:'open',side:'implementation',target:'#demo',
+   input:['click tab 2','click tab 1'],viewport:[1440,900],ms:[0,250,500],selected:[1,2,1],panel:['a','b','a']});
+ await json(join(dir,'motion-evidence.json'),{build_files:['src'],build_hash,operations,moments:[{moment:'合成观察记录',source:'live_observation',files:[],observer:'fixture-only',observed_at:'2026-10-31T00:00:00Z',observation:'合成输入，不冒充实际播放',verifies:['动效表现','禁用效果']}]});
  return round;
 }
 const dims=(scores=[25,16,16,16,12])=>reviewPolicy.dimensions.map((d,i)=>({name:d.name,max:d.max,score:scores[i],evidence:'合成证据',deductions:'合成扣分说明'}));
+
+test('B/C 与 G 正式评审锁定操作实测，数量、无变化、错版或评后改写均不通过',async()=>{
+ const site=await fixture(),round=join(site,await evidence(site,1));
+ const path=join(round,'motion-evidence.json'),trace=join(round,'open.json');
+ const manifest=await readJson(path),run=await readJson(trace);
+ const produce=mode=>captureEvidence(site,round,{config:{purpose:'website',design_mode:mode}});
+ const assess=()=>captureEvidence(site,round,{config:{purpose:'review'}});
+ await json(path,{...manifest,operations:[]});
+ for(const mode of 'BC')await assert.rejects(produce(mode),/缺实际操作清单/);
+ await assert.rejects(assess(),/缺实际操作清单/);
+ await captureEvidence(site,round,{comparison:true,config:{purpose:'review'}});
+ await json(path,{...manifest,operations:[{...manifest.operations[0],trace}]});
+ await assert.rejects(produce('B'),/站内相对路径/);
+ await json(path,manifest);
+ const locked=await produce('B');
+ await produce('C');
+ for(const [change,pattern] of [[{selected:4},/selected/],[{panel:['a','a','a']},/未证明/],
+   [{input:['click tab 2']},/恢复/],[{ms:[0,0,500]},/递增/],[{build_hash:'old'},/当前构建/]]){
+   await json(trace,{...run,...change});await assert.rejects(produce('C'),pattern);
+ }
+ assert.ok((await evidenceProblems(site,{evidence:locked})).some(s=>s.includes('open.json')));
+ await json(trace,{...run,defect:{expected:'b',actual:'a'},observed:['a','a','a'],panel:['a','a','a']});
+ await assess();await assert.rejects(produce('B'),/已知问题/);
+});
 
 // Synthetic evidence exercises the contract, not a live comparison or aesthetic judgement.
 async function referenceFixture(root) {

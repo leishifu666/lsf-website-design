@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {reviewPolicy,dimensionNames,validateReviewReport,settleReview,terminalReviewStates,reviewSchema} from '../review-policy.mjs';
 import {reviewFiles,readResource} from './resources.mjs';
 import {inspectAReference} from './a-reference.mjs';
+import {checkProductTrace} from './source-survey.mjs';
 
 const skill=resolve(dirname(fileURLToPath(import.meta.url)),'../..');
 export const readJson=p=>readFile(p,'utf8').then(JSON.parse);
@@ -84,9 +85,41 @@ export async function buildSnapshot(site,inputs){
   if(!Object.keys(files).length)throw new Error('构建输入为空');
   return {files,hash:hash(JSON.stringify(Object.fromEntries(Object.entries(files).sort())))};
 }
-export async function captureEvidence(site,round,{comparison=false}={}){
+// Production A uses its own paired source contract. Exploration and text-only
+// work never enter the full, rendered-site operation check.
+const needsOperations=config=>config.purpose==='review'||['B','C'].includes(config.design_mode);
+async function readOperations(motion,remember,site,reviewOnly){
+  if(!Array.isArray(motion.operations)||!motion.operations.length)
+    throw Error('缺实际操作清单 motion-evidence.json → operations。控件数量、入场抽查或结论不能证明交互，见《自动化与门槛》第 5 节');
+  const ids=new Set(),covered=new Set(),problems=[];
+  const siteRoot=await realpath(site);
+  for(const op of motion.operations){
+    if(!op||!Number.isInteger(op.moment)||op.moment<0||!motion.moments[op.moment]||
+       typeof op.trace!=='string'||!op.trace.endsWith('.json')||ids.has(op.id))
+      throw Error('操作 ID 重复、缺对应 moment 或独立 JSON 轨迹 '+(op?.id??''));
+    ids.add(op.id);
+    covered.add(op.moment);
+    const file=local(site,op.trace);
+    if(relative(site,file).replaceAll('\\','/')!==op.trace||!within(siteRoot,await realpath(file)))
+      throw Error('轨迹须使用站内相对路径：'+op.trace);
+    const run=JSON.parse(await remember(file));
+    if(run.build_hash!==motion.build_hash)problems.push(op.id+' 操作轨迹不是当前构建');
+    problems.push(...checkProductTrace(op,run,{reviewOnly}));
+  }
+  for(const [i,m] of motion.moments.entries())
+    if(m.verifies.includes('动效表现')&&!covered.has(i))problems.push('缺场景对应的操作轨迹 '+m.moment);
+  if(problems.length)throw Error(problems.join('；'));
+}
+
+export async function captureEvidence(site,round,{comparison=false,config={}}={}){
   const files={},images=[];
-  const remember=async(p,image=false)=>{const key=relative(site,p).replaceAll('\\','/');files[key]=hash(await readFile(p));if(image)images.push(p);};
+  const remember=async(p,image=false)=>{
+    const key=relative(site,p).replaceAll('\\','/');
+    const data=await readFile(p);
+    files[key]=hash(data);
+    if(image)images.push(p);
+    return data;
+  };
   const names=(await readdir(join(round,'shots'))).filter(n=>/\.(png|jpe?g|webp)$/i.test(n)).sort();
   if(!names.length)throw new Error('缺实际截图');
   await remember(join(round,'changes.md'));
@@ -107,6 +140,7 @@ export async function captureEvidence(site,round,{comparison=false}={}){
     for(const file of m.files||[])await remember(local(site,file),/\.(png|jpe?g|webp)$/i.test(file));
   }
   for(const gate of ['动效表现','禁用效果'])if(!verified.has(gate))throw new Error('缺实际验证范围：'+gate);
+  if(needsOperations(config))await readOperations(motion,remember,site,config.purpose==='review');
   await remember(manifestPath);
   if(await exists(join(round,'checks.json')))await remember(join(round,'checks.json'));
   return {files,images:[...new Set(images)],build_hash:build.hash,build_files:motion.build_files,motion};
@@ -196,7 +230,7 @@ export async function prepareReview(root,{round,channel='host',mode='full',scope
     type=expected.length===dimensionNames.length?'full_rescore_with_issue_list':'targeted_verification';
   }else if(mode==='full'&&last)throw new Error('已有有效首审，下一次须定向复核，不能重新全量盲评');
   if(mode==='comparison')expected=[];
-  const evidence=await captureEvidence(site,dir,{comparison:mode==='comparison'});
+  const evidence=await captureEvidence(site,dir,{comparison:mode==='comparison',config});
   if(channel==='exec'&&evidence.motion?.moments.some(m=>m.source==='video'&&!m.files.some(f=>/\.(png|jpe?g|webp)$/i.test(f))))throw new Error('exec图片入口不能播放视频；改用宿主实际播放，或附可消费的帧与真实播放观察记录');
   let targetText=target?await readFile(local(site,target),'utf8'):'';
   if(!targetText.trim())throw new Error('评审须提供当前目标/参考与已选方向的目标卡 --target');
@@ -310,6 +344,11 @@ export async function inspectReview(root,config){
     const call=events.find(e=>e.event==='reserved'&&e.call===last.call),dir=local(site,call.round);
     const input=await readJson(join(dir,'review-input.json'));
     const stale=await evidenceProblems(site,input);
+    if(needsOperations(config)){
+      const operations=input.evidence.motion?.operations;
+      if(!operations?.length||!operations.every(op=>input.evidence.files[op.trace]))
+        stale.push('旧评审缺已锁定的操作轨迹，保留历史报告并按当前构建补测');
+    }
     if(hash(await readFile(join(dir,'review-input.json')))!==call.input_hash)stale.push('派发输入已变化');
     if(hash(await readFile(join(dir,'review.json')))!==last.result_hash)stale.push('独立评审原报告已变化');
     const report=await readJson(join(dir,'review.json'));

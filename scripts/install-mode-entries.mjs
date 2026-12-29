@@ -34,7 +34,12 @@ for(const e of entries){
   const links=readingPlan({mode:e.mode,stage:'start'}).resources.map(file=>`[${file.split('/').at(-1).replace(/\.md$/,'')}](${base}/${file})`).join('、');
   const preview=e.mode==='A'?'默认由当前对话主Agent直接制作一套，不另派构建Agent或另开用户聊天；用户明确想比较时才先出三个预览，三份使用统一提示词、相同主题和同一主参考网址，不另设不同设计任务。子任务范围为完成一个方向预览时只做一个，不递归派发三版。\n':e.mode==='C'?'原创探索首批做三个高质量产品方向预览；用户明确只做一套时由当前对话主Agent直接制作。用户全不满意时按反馈继续新方案，确认后只展开一个方向。\n':'';
   const inherited=isDesignMd?'只记录有依据的设计规则，保留项目已有规范。':e.mode==='A'?'保持整站 A 边界。source-survey 先明确 core_motion；未知/受阻不能默认跳过。source 通过后做代表核心样段，prototype 通过后才展开整站；失败保留文件并补证，不以画作、五组件或视觉评分替代核心动态对照。静态参考可据实 none，不强制 Three/WebGL。paired 分别核对核心效果与每页至少五个不同适用源码组件的实际接入。延续用户最新更正、原项目改动、文案审核和预算要求。':e.kind==='animation'?'延续用户最新更正、原项目改动、真实采样与实际偏差报告要求。':'延续用户最新更正、原项目改动与主技能的真实机制、素材、文案审核和预算要求。';
-  const skill=`---\nname: ${e.name}\ndescription: ${quote(description)}\n---\n\n${marker}\n# ${displayName}\n\n本次固定进入模式${e.mode}（${e.title}），不再让用户选择模式。\n先读取共享[网站设计入口](${base}/SKILL.md)与本模式start资料：${links}；后续阶段按[阅读导航](${base}/references/模式阅读导航.md)补读，使用当前文件版本，不凭记忆复制规则。\n${scope}\n${preview}${inherited}入口仅锁定本次工作模式，不额外授权发布、安装全局工具或外发资料。\n`;
+  const checks=e.mode==='A'
+    ? `实站必读[统一制作提示词全文](${base}/templates/风格参考统一提示词.md)。按[行为实测与对照](${base}/references/A模式证据格式.md#行为实测与对照)逐块实测六类行为，核心动效用 reanimate 逐帧采集。`
+    : `按[其他模式的实测与交付](${base}/SKILL.md#其他模式的实测与交付)核对本模式的目标和范围。`;
+  const operations=['B','C','G'].includes(e.mode)
+    ? `正式成品视觉评审须提交[当前构建的操作轨迹](${base}/references/自动化与门槛.md#实际操作)，静态方案比较除外。` : '';
+  const skill=`---\nname: ${e.name}\ndescription: ${quote(description)}\n---\n\n${marker}\n# ${displayName}\n\n本次固定进入模式${e.mode}（${e.title}），不再让用户选择模式。\n先读取共享[网站设计入口](${base}/SKILL.md)与本模式start资料：${links}；后续阶段按[阅读导航](${base}/references/模式阅读导航.md)补读，使用当前文件版本，不凭记忆复制规则。\n${scope}\n${checks}${operations}\n在主技能目录运行 \`node scripts/read-plan.mjs --mode ${e.mode} --stage ${e.mode==="A"?"research":"start"} --text\` 读取正文，按当前阶段替换参数。\n${preview}${inherited}入口仅锁定本次工作模式，不额外授权发布、安装全局工具或外发资料。\n`;
   const defaultPrompt=isDesignMd
     ? `使用 $${e.name}，从我提供的网站或仓库提取设计规则，制作并验证 DESIGN.md。`
     : e.mode==='A'?referencePrompt:e.mode==='I'?`使用 $${e.name}，在现有项目复刻我指定的动画，采集原效果并逐帧对照验证。`:`使用 $${e.name} 完成本次${e.title}任务，按用户提供的参考、主题或项目范围执行。`;
